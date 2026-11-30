@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DisplayCtl/DisplayCtl.csproj" />
+    <Project Path="src/MediaCtl/MediaCtl.csproj" />
+  </Folder>
+</Solution>
