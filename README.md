@@ -10,7 +10,8 @@ Windows 上的两个 medium IL 小工具，不需要管理员权限，也不注�
 ## 环境
 
 - Windows 10 2004+ / Windows 11
-- .NET 10 运行时（构建需要 .NET 10 SDK）
+- .NET 10 SDK（构建）
+- `displayctl` 运行需要 .NET 10 运行时；`mediactl` 以自包含方式发布，不依赖本机运行时
 - 目标机器上的 VDD（Virtual Display Driver）已安装并保持启用
 
 > VDD 设备的启用/禁用需要管理员，是**一次性**动作。`displayctl` 只切换显示拓扑，不碰设备节点。
@@ -20,11 +21,16 @@ Windows 上的两个 medium IL 小工具，不需要管理员权限，也不注�
 ```powershell
 dotnet build -c Release
 
+# displayctl：框架依赖，约 190 KB
 dotnet publish src\DisplayCtl -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
-dotnet publish src\MediaCtl   -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o dist
+
+# mediactl：自包含 + 裁剪 + 压缩，约 11 MB
+dotnet publish src\MediaCtl -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:TrimMode=full -p:EnableCompressionInSingleFile=true -o dist
 ```
 
-产物：`dist\displayctl.exe`、`dist\mediactl.exe`。
+产物：`dist\displayctl.exe`（~190 KB）、`dist\mediactl.exe`（~11 MB）。
+
+`mediactl` 的体积主要来自 `Microsoft.Windows.SDK.NET.dll`（约 24 MB）。自包含 + 裁剪 + 单文件压缩把它压到约 11 MB；`--json` 输出改成了手写序列化，避免 trimming 禁用反射。
 
 ## displayctl
 
@@ -84,6 +90,9 @@ displayctl.exe off --revert-after 30
 mediactl.exe playpause --app Edge
 mediactl.exe next --app Edge
 ```
+
+两个 exe 都是 **GUI 子系统**（`WinExe`），由控制台软件调用时不会闪控制台窗口。
+从终端调用时 `AttachConsole` 会恢复 stdout/stderr：PowerShell、WSL 直调和 `cmd > file` 都能拿到输出；`cmd /c` 本身不会等待 GUI 程序，脚本里用 PowerShell 或 `start /wait`。
 
 ## 已知行为（P0 验证结论）
 

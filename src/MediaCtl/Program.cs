@@ -1,19 +1,13 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
+using DeskGadgets;
 
 namespace MediaCtl;
 
 internal static class Program
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = false,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
     private static async Task<int> Main(string[] args)
     {
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
+        ConsoleBridge.EnsureConsole();
+        try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
 
         if (args.Length == 0)
         {
@@ -51,11 +45,10 @@ internal static class Program
         var sessions = await Smtc.ListAsync();
         if (json)
         {
-            WriteJson(new
-            {
-                ok = true,
-                sessions = sessions.Select(s => new { app = s.App, status = s.Status, title = s.Title }),
-            });
+            string items = string.Join(",", sessions.Select(s =>
+                $"{{\"app\":{Json.Str(s.App)},\"status\":{Json.Str(s.Status)},\"title\":{Json.Str(s.Title)}}}"));
+
+            WriteJson($"{{\"ok\":true,\"sessions\":[{items}]}}");
         }
         else if (sessions.Count == 0)
         {
@@ -77,7 +70,7 @@ internal static class Program
         if (string.IsNullOrEmpty(appId))
         {
             if (json)
-                WriteJson(new { ok = false, action = command, error = "no media session" });
+                WriteJson($"{{\"ok\":false,\"action\":{Json.Str(command)},\"error\":\"no media session\"}}");
             else
                 Console.Error.WriteLine("no media session");
             return 3;
@@ -85,14 +78,10 @@ internal static class Program
 
         if (json)
         {
-            WriteJson(new
-            {
-                ok,
-                action = command,
-                app = appId,
-                status,
-                error = ok ? null : "action rejected",
-            });
+            WriteJson(
+                $"{{\"ok\":{(ok ? "true" : "false")},\"action\":{Json.Str(command)}," +
+                $"\"app\":{Json.Str(appId)},\"status\":{Json.Str(status)}," +
+                $"\"error\":{Json.Str(ok ? null : "action rejected")}}}");
         }
         else if (ok)
         {
@@ -160,13 +149,14 @@ internal static class Program
     private static string? GetOption(Dictionary<string, string?> options, string key)
         => options.TryGetValue(key, out string? value) ? value : null;
 
-    private static void WriteJson(object value)
-        => Console.WriteLine(JsonSerializer.Serialize(value, JsonOptions));
+    private static void WriteJson(string json)
+        => Console.WriteLine(json);
 
     private static void WriteJsonOrError(bool json, bool ok, string action, string error)
     {
         if (json)
-            WriteJson(new { ok, action, error });
+            WriteJson(
+                $"{{\"ok\":{(ok ? "true" : "false")},\"action\":{Json.Str(action)},\"error\":{Json.Str(error)}}}");
         else
             Console.Error.WriteLine($"{action}: {error}");
     }

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
@@ -11,4 +11,8 @@
     <RootNamespace>DisplayCtl</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\ConsoleBridge.cs" Link="ConsoleBridge.cs" />
+    <Compile Include="..\Shared\Json.cs" Link="Json.cs" />
+  </ItemGroup>
 </Project>

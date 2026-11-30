@@ -1,22 +1,16 @@
-using System.Text.Encodings.Web;
-using System.Text.Json;
+using DeskGadgets;
 
 namespace DisplayCtl;
 
 internal static class Program
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        WriteIndented = false,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-    };
-
     private static int Main(string[] args)
     {
         bool isWatchdog = args.Length > 0 &&
             args[0].Equals("__watchdog", StringComparison.OrdinalIgnoreCase);
         if (!isWatchdog)
         {
+            ConsoleBridge.EnsureConsole();
             try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
         }
 
@@ -62,22 +56,14 @@ internal static class Program
         var entries = DisplayTopology.GetStatus();
         if (json)
         {
-            WriteJson(new
-            {
-                ok = true,
-                vddOnly = entries.Count > 0 && entries.All(e => e.Vdd),
-                paths = entries.Select(e => new
-                {
-                    name = e.Name,
-                    target = e.Target,
-                    source = e.Source,
-                    width = e.Width,
-                    height = e.Height,
-                    x = e.X,
-                    y = e.Y,
-                    vdd = e.Vdd,
-                }),
-            });
+            bool vddOnly = entries.Count > 0 && entries.All(e => e.Vdd);
+            string paths = string.Join(",", entries.Select(e =>
+                $"{{\"name\":{Json.Str(e.Name)},\"target\":{e.Target},\"source\":{e.Source}," +
+                $"\"width\":{e.Width},\"height\":{e.Height},\"x\":{e.X},\"y\":{e.Y}," +
+                $"\"vdd\":{(e.Vdd ? "true" : "false")}}}"));
+
+            WriteJson(
+                $"{{\"ok\":true,\"vddOnly\":{(vddOnly ? "true" : "false")},\"paths\":[{paths}]}}");
         }
         else
         {
@@ -217,14 +203,14 @@ internal static class Program
 
     private static string DefaultLeasePath() => Path.Combine(DefaultDir(), "display-state.lease");
 
-    private static void WriteJson(object value)
-        => Console.WriteLine(JsonSerializer.Serialize(value, JsonOptions));
+    private static void WriteJson(string json) => Console.WriteLine(json);
 
     private static void WriteResult(bool json, bool ok, string action, string? error)
     {
         if (json)
         {
-            WriteJson(new { ok, action, error });
+            WriteJson(
+                $"{{\"ok\":{(ok ? "true" : "false")},\"action\":{Json.Str(action)},\"error\":{Json.Str(error)}}}");
         }
         else if (ok)
         {
